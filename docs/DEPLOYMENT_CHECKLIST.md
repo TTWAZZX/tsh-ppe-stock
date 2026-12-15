@@ -31,7 +31,9 @@
 ## Employee self-registration rollout
 
 - [ ] Apply `008_employee_registration.sql` after the prior migrations and before deploying the self-registration UI. Existing employee access rows remain in use, and the migration leaves voucher, loan, and feedback history in place.
+- [ ] In **ศูนย์การแจ้งเตือน**, enable **ระบบ** or **ทั้งหมด** for the admins who review employee requests. If no database recipient is enabled, the app uses `ADMIN_LINE_USER_ID` unless that ID is explicitly disabled. Registration alerts use the existing LINE OA configuration and notification tables.
 - [ ] Use a verified LINE account without employee access to submit a request. Confirm the department list comes from the master and the employee can only register or check status until approval.
+- [ ] Confirm one `employee-registration-admin` message per recipient and submission revision. **ตรวจสอบคำขอ** should open **อนุมัติพนักงาน** after admin authentication. Replaying the same pending request should produce no extra message. Correcting and resubmitting a rejected request should produce a new one.
 - [ ] In **อนุมัติพนักงาน**, confirm each applicant against the employee roster and the organization's identity verification process. Select the verified requests and approve them together. For an incorrect request, reject with a reason so the employee can correct and resubmit.
 - [ ] Check that the employee can reopen their own history with the same LINE account. Resolve legacy history without a LINE UID or accounts that changed LINE separately after verifying identity.
 

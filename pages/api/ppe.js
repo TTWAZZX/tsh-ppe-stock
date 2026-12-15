@@ -928,9 +928,18 @@ async function submitEmployeeRegistration(auth, payload) {
   if (!employeeId || employeeId.length > 50 || !name || name.length > 150 || !Number.isSafeInteger(departmentId) || departmentId < 1) {
     throw createHttpError(400, 'กรุณากรอกรหัสพนักงาน ชื่อ และเลือกแผนก');
   }
-  return registrationRpc('ppe_submit_employee_registration', {
+  const result = await registrationRpc('ppe_submit_employee_registration', {
     p_line_user_id: auth.lineUser.userId, p_employee_id: employeeId, p_employee_name: name, p_department_id: departmentId,
   });
+  if (result?.status === 'pending') {
+    try {
+      await notificationWorkflows.notifyEmployeeRegistration(auth.lineUser.userId);
+    } catch {
+      // The registration is already committed. Never expose delivery details to the applicant.
+      console.warn(JSON.stringify({ event: 'employee_registration_notification_failed' }));
+    }
+  }
+  return result;
 }
 
 async function getAdminNotificationCounts() {

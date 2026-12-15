@@ -152,16 +152,22 @@ async function checkApprovalNotifications(viewport) {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   const counts = { issues: 2, employees: 1, messages: 1 };
+  const approvalLink = baseUrl + '?module=employeeApprovals';
   let admin = true;
   const actions = [];
+  const approvalLoads = () => actions.filter(action => action === 'listEmployeeRegistrations').length;
   await page.clock.install();
   await page.route(origin + '/api/ppe', async route => {
     const { action } = route.request().postDataJSON();
     actions.push(action);
+    if (action === 'checkAdminCredentials') admin = true;
     const responses = {
+      checkAdminCredentials: { authenticated: admin },
       getAdminSession: { authenticated: admin },
       getInitialData: {
-        isAdmin: admin, accessStatus: 'authorized', nextPpeCode: 'PPE001',
+        isAdmin: admin, nextPpeCode: 'PPE001',
+        accessStatus: !admin && viewport.width < 768 ? 'employee_required' : 'authorized',
+        registration: { status: 'pending' },
         issueVouchers: Array.from({ length: counts.issues }, (_, index) => ({
           id: index + 1, status: 'pending', user: 'QA Employee', timestamp: '2025-06-01T10:00:00Z', itemsJson: [],
         })),
@@ -183,8 +189,13 @@ async function checkApprovalNotifications(viewport) {
     ([id, value]) => document.getElementById(id).textContent === value, [id, value]
   );
   try {
-    await page.goto(baseUrl + '#dashboard');
+    await page.goto(approvalLink);
     await page.waitForFunction(() => document.getElementById('splashScreen').classList.contains('hidden'));
+    await page.locator('#employeeApprovalsList input').waitFor();
+    assert.equal(approvalLoads(), 1);
+    assert.equal(await page.locator('#loginModal').isVisible(), false);
+    const approvalShell = await page.locator('#employeeApprovalsPage > .module-shell').boundingBox();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false);
     const mobile = viewport.width < 768;
     const issueBadge = mobile ? 'pendingBadge' : 'pendingBadgeDesktop';
     const employeeBadge = mobile ? 'employeeBadgeMobile' : 'employeeBadgeDesktop';
@@ -200,8 +211,9 @@ async function checkApprovalNotifications(viewport) {
     await page.locator('#' + notificationBadge).locator('..').click();
     await waitForCount('notificationPendingIssues', '2');
     await waitForCount('notificationPendingEmployees', '1');
+    assert.match(await page.locator('#notificationSystemHelp').innerText(), /ระบบ.*คำขอลงทะเบียนพนักงาน/);
 
-    const widths = [];
+    const widths = [approvalShell.width];
     for (const module of ['notifications', 'pending', 'stock']) {
       await page.evaluate(name => showPage(name), module);
       const shell = page.locator(`#${module}Page > .module-shell`);
@@ -235,8 +247,20 @@ async function checkApprovalNotifications(viewport) {
     const requestsBefore = actions.filter(action => action === 'getAdminNotificationCounts').length;
     await page.clock.fastForward(31000);
     assert.equal(actions.filter(action => action === 'getAdminNotificationCounts').length, requestsBefore);
+
+    counts.employees = 1;
+    const loadsBeforeLogin = approvalLoads();
+    await page.goto(approvalLink);
+    await page.locator('#loginModal').waitFor();
+    assert.equal(await page.locator('#employeeApprovalsPage').isVisible(), false);
+    assert.equal(approvalLoads(), loadsBeforeLogin);
+    await page.locator('#loginUsername').fill('qa');
+    await page.locator('#loginPassword').fill('qa');
+    await page.locator('#loginSubmitButton').click();
+    await page.locator('#employeeApprovalsList input').waitFor();
+    assert.equal(approvalLoads(), loadsBeforeLogin + 1);
     assert.deepEqual(pageErrors, []);
-    console.log(`PASS ${viewport.name}: approval badges, summary links, review updates, polling, logout, module widths ${widths.join(', ')}`);
+    console.log(`PASS ${viewport.name}: approval deep link, login, badges, summary links, review updates, polling, logout, module widths ${widths.join(', ')}`);
   } finally {
     await page.close();
   }

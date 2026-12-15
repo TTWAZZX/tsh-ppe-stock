@@ -1637,8 +1637,9 @@
                                         <label class="flex items-center gap-2"><input type="checkbox" name="notificationTopic" value="loan" onchange="syncNotificationTopicSelection(this)"> ยืม-คืน</label>
                                         <label class="flex items-center gap-2"><input type="checkbox" name="notificationTopic" value="stock" onchange="syncNotificationTopicSelection(this)"> สต็อกต่ำ</label>
                                         <label class="flex items-center gap-2"><input type="checkbox" name="notificationTopic" value="receipt" onchange="syncNotificationTopicSelection(this)"> รับของ</label>
-                                        <label class="flex items-center gap-2"><input type="checkbox" name="notificationTopic" value="system" onchange="syncNotificationTopicSelection(this)"> ระบบ</label>
+                                        <label class="flex items-center gap-2"><input type="checkbox" name="notificationTopic" value="system" aria-describedby="notificationSystemHelp" onchange="syncNotificationTopicSelection(this)"> ระบบ</label>
                                     </div>
+                                    <p id="notificationSystemHelp" class="mt-2 text-xs text-gray-600">เลือก “ระบบ” หรือ “ทั้งหมด” เพื่อให้ LINE แจ้งเมื่อมีคำขอลงทะเบียนพนักงานใหม่หรือระบบมีปัญหา</p>
                                 </fieldset>
                                 <div class="grid grid-cols-3 gap-2 pt-2">
                                     <button id="notificationRecipientResetButton" type="button" onclick="resetNotificationRecipientForm()" class="min-h-11 rounded-lg border border-gray-300 bg-white text-gray-600 font-semibold disabled:opacity-50 disabled:cursor-not-allowed">ล้าง</button>
@@ -2644,9 +2645,16 @@
     }
 
     function applyDeepLinkFocus() {
-        if (_deepLinkHandled || registrationRequired()) return;
+        if (_deepLinkHandled) return;
         const params = new URLSearchParams(window.location.search);
         const requestedModule = normalizeModuleName(params.get('module'));
+        if (requestedModule === 'employeeApprovals') {
+            _deepLinkHandled = true;
+            if (!isAdmin) showLoginModal();
+            else if (_activePage !== requestedModule) showPage(requestedModule, { restoring: true });
+            return;
+        }
+        if (registrationRequired()) return;
         const voucherId = Number(params.get('voucherId'));
         const loanId = Number(params.get('loanId'));
         const mode = params.get('mode');
